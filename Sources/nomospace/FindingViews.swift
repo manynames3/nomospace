@@ -232,8 +232,17 @@ private struct FolderDetails: View {
                 }
             }.value
             guard let movie, !Task.isCancelled else { return }
-            let request = QLThumbnailGenerator.Request(fileAt: movie, size: CGSize(width: 380, height: 215), scale: 2, representationTypes: .thumbnail)
-            thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+            if let image = await Self.moviePreview(movie), !Task.isCancelled {
+                thumbnail = NSImage(cgImage: image, size: .zero)
+            }
         }
+    }
+
+    // Older SDKs cannot pass QLThumbnailRepresentation across the main actor boundary.
+    private nonisolated static func moviePreview(_ movie: URL) async -> CGImage? {
+        let request = QLThumbnailGenerator.Request(
+            fileAt: movie, size: CGSize(width: 380, height: 215), scale: 2, representationTypes: .thumbnail
+        )
+        return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
     }
 }
