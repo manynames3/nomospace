@@ -20,7 +20,7 @@ These images are captures of NomoSpace's **native SwiftUI components**, with cle
 
 ## Download and status
 
-- **Current Mac beta (v0.3.0):** [Download NomoSpace evaluation ZIP](https://github.com/manynames3/nomospace/releases/download/v0.3.0-beta.1/nomospace-evaluation.zip).
+- **Current Mac beta (v0.3.0 beta 2):** [Download NomoSpace evaluation ZIP](https://github.com/manynames3/nomospace/releases/download/v0.3.0-beta.2/nomospace-evaluation.zip).
 - **Platform:** Apple silicon, macOS 14 or later.
 - **Signing:** The public 0.3.0 beta is signed by SUPREME AI VENTURES LLC with Developer ID and notarized by Apple. Unzip it and move `nomospace.app` to Applications.
 - **Website:** [nomospace.pages.dev](https://nomospace.pages.dev).
