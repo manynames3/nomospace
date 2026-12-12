@@ -29,26 +29,21 @@ if [ ! -d "$RESOURCE_BUNDLE" ]; then
   exit 1
 fi
 
-cp -R "$RESOURCE_BUNDLE" "$RESOURCES_DIR/nomospace_nomospace.bundle"
-
-if command -v codesign >/dev/null 2>&1; then
-  if ! codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1; then
-    echo "warning: ad-hoc signing failed; app bundle was still created" >&2
-  fi
+# Ship only the resource payload, independent of SwiftPM's bundle layout.
+PAYLOAD="$RESOURCE_BUNDLE"
+if [[ -d "$PAYLOAD/Contents/Resources" ]]; then
+  PAYLOAD="$PAYLOAD/Contents/Resources"
 fi
+DEST="$RESOURCES_DIR/nomospace_nomospace.bundle"
+mkdir -p "$DEST"
+cp "$PAYLOAD/storage-rules.json" "$PAYLOAD/nomospace-mark.png" "$DEST/"
 
-RESOURCE_BUNDLE_BACKUP="$RESOURCE_BUNDLE.packaging-check"
-cleanup() {
-  if [ -d "$RESOURCE_BUNDLE_BACKUP" ] && [ ! -d "$RESOURCE_BUNDLE" ]; then
-    mv "$RESOURCE_BUNDLE_BACKUP" "$RESOURCE_BUNDLE"
-  fi
-}
-trap cleanup EXIT
-
-rm -rf "$RESOURCE_BUNDLE_BACKUP"
-mv "$RESOURCE_BUNDLE" "$RESOURCE_BUNDLE_BACKUP"
-"$MACOS_DIR/nomospace" --self-test >/dev/null
-mv "$RESOURCE_BUNDLE_BACKUP" "$RESOURCE_BUNDLE"
-trap - EXIT
-
+if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+  codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID_APPLICATION" "$APP_DIR"
+  codesign -dv --verbose=2 "$APP_DIR" 2>&1 | grep '^Authority=Developer ID Application:'
+else
+  codesign --force --options runtime --sign - "$APP_DIR"
+fi
+codesign --verify --deep --strict "$APP_DIR"
+"$MACOS_DIR/nomospace" --self-test
 echo "$APP_DIR"

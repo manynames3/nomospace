@@ -10,19 +10,19 @@ NomoSpace is a native, local-first Mac storage auditor that explains hidden app 
 
 These images are captures of NomoSpace's **native SwiftUI components**, with clearly labeled illustrative data. They do not display real users' files.
 
-**Storage overview:** Disk capacity, estimated storage findings, risk summaries, and audit controls.
+**Storage overview:** Largest findings, risk summaries and folder inspection.
 
-![NomoSpace Ink Ledger storage dashboard, sample data](docs/assets/nomospace-audit.png)
+![NomoSpace storage inspector, sample data](docs/assets/nomospace-audit.png)
 
-**Finding details:** Searchable, risk-labeled storage with explanations and exact paths.
+**Cleanup review** shows exact paths and side effects before activation.
 
-![NomoSpace storage findings and risk-labeled folders, sample data](docs/assets/nomospace-findings.png)
+![NomoSpace cleanup review, sample data](docs/assets/nomospace-findings.png)
 
 ## Download and status
 
-- **Current Mac beta (v0.2.1):** [Download NomoSpace evaluation ZIP](https://github.com/manynames3/nomospace/releases/download/v0.2.1-beta.1/nomospace-evaluation.zip).
-- **Platform:** macOS 14+, native SwiftUI, local-first.
-- **Signing:** This is an **ad-hoc signed, unnotarized beta** for authorized testing, not a notarized public production release. macOS Gatekeeper may block it.
+- **Current Mac beta (v0.3.0):** [Download NomoSpace evaluation ZIP](https://github.com/manynames3/nomospace/releases/download/v0.3.0-beta.1/nomospace-evaluation.zip).
+- **Platform:** Apple silicon, macOS 14 or later.
+- **Signing:** The public 0.3.0 beta is signed by SUPREME AI VENTURES LLC with Developer ID and notarized by Apple. Unzip it and move `nomospace.app` to Applications.
 - **Website:** [nomospace.pages.dev](https://nomospace.pages.dev).
 - **Design:** [Brand UI / UX Design System](docs/BRAND-DESIGN-SYSTEM.md).
 
@@ -43,7 +43,7 @@ Apple Storage can show that `System Data` is huge, but it rarely tells users wha
 - Provides an on-demand read-only folder breakdown with partial-result warnings.
 - Shows macOS-reported free disk capacity separately from estimated file contents.
 - Rejects sensitive, open, symlinked, or partially scanned targets before cleanup.
-- Labels findings as `Safe`, `Usually Safe`, `Review`, or `Do Not Auto-Select`.
+- Explains rebuildable data, possible side effects, review items and inspection-only paths.
 - Explains what each finding is and what happens if it is removed.
 - Searches and filters findings by source, path, category, and risk.
 - Evaluation mode scans the Mac and shows risk-labeled findings.
@@ -76,7 +76,7 @@ docs/                     Product scope and sellable-MVP notes
 
 - **Audit:** scan known high-signal storage locations and large first-level folders.
 - **Explain:** show size, exact path, category, risk, cause, and side effect.
-- **Select:** auto-select only `Safe` and `Usually Safe` findings.
+- **Select:** add only visible, eligible rebuildable items with one click.
 - **Unlock:** enter an access code to enable full functionality on this Mac.
 - **Clean:** move selected items to macOS Trash first with full access.
 - **Report:** copy a sharable product link or save a local PDF audit report for support or before/after proof.
@@ -88,7 +88,7 @@ cd nomospace
 swift run nomospace
 ```
 
-This Swift Package builds a native SwiftUI macOS executable. `scripts/package-app.sh` creates a local evaluation `.app`; public website distribution still needs Developer ID signing and notarization.
+This Swift Package builds a native SwiftUI macOS executable. `scripts/package-app.sh` creates a local evaluation `.app`. See [deployment](docs/DEPLOYMENT.md) for signing and notarization.
 
 ## Build a local `.app`
 
@@ -107,7 +107,7 @@ chmod +x scripts/package-download.sh
 scripts/package-download.sh
 ```
 
-The ZIP is written to `.build/dist/nomospace-evaluation.zip` and is intended for GitHub Releases or direct website hosting. It is not committed to the source repo.
+The local test ZIP is written to `.build/dist/nomospace-evaluation.zip`. Use the notarized export for public distribution. It is not committed to the source repo.
 
 To regenerate the app icon:
 
@@ -140,17 +140,11 @@ wrangler pages deploy landing --project-name nomospace --branch main
 
 ## Demo flow
 
-1. Launch the app.
-2. Read the first-run trust panel.
-3. Optional but recommended: open Full Disk Access and grant access to `nomospace`.
-4. Run Storage Audit.
-5. Search or filter findings.
-6. Expand a finding to see path, source, risk rule, and side effect.
-7. In evaluation mode, click `Enter Code` or `Unlock Cleanup` to show the access-code flow.
-8. After full access is unlocked, use `Save PDF` if the user wants proof before cleanup.
-9. Select only `Safe` or `Usually Safe` items for the demo.
-10. Click `Review & Move to Trash…`, review the confirmation, then choose whether to proceed.
-11. Open `History` to see the local cleanup receipt.
+1. Choose **Scan this Mac**. Review any skipped locations before relying on the totals.
+2. Click a row to inspect its path, side effects and largest contents.
+3. Filter the results, select rebuildable items, then choose **Review selection**.
+4. Check each path before activation. The beta requires a code for cleanup and PDF reports.
+5. For a read-only demo, return to results. For cleanup, confirm the move separately and check the receipt. Items in Trash still occupy disk space.
 
 ## Monetization direction
 
@@ -158,7 +152,7 @@ The most realistic first paid offer is a simple utility purchase:
 
 - Evaluation mode: scan, findings, paths, risk explanations, filters, and Sharable Link.
 - Full-access code: move to Trash, cleanup history, and Save PDF.
-- Suggested beta price: $19 one-time for early adopters.
+- Proposed price: $19.99 one-time for early adopters.
 - Later price: $29-$39 one-time or annual updates for the rule library.
 
 The current unlock flow validates a local access code and stores activation in `UserDefaults`. That is enough to test willingness to pay for a direct-download beta, but a serious public release should eventually use a payment provider, license API, signed license file, or per-customer codes.
@@ -193,7 +187,7 @@ See [PRIVACY.md](PRIVACY.md).
 
 ## Current MVP limits
 
-- The app is not notarized yet.
+- The download runs on Apple silicon only.
 - Payments are not implemented yet; activation currently uses a local beta access code.
 - The rule library is bundled with the app, not remotely updated.
 - The scanner is optimized for high-signal known paths and large folders, not exhaustive file-by-file analysis.

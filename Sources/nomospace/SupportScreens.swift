@@ -96,7 +96,7 @@ struct TrustGuideScreen: View {
                     GuideCard(
                         symbol: "tag",
                         title: "Risk labels before action",
-                        copy: "Safe items are rebuildable caches. Review items may contain app state or browser data and require extra confirmation."
+                        copy: "Select rebuildable adds only eligible caches in the current results. Review items may contain app state or browser data and require extra confirmation."
                     )
                     GuideCard(
                         symbol: "trash",
@@ -114,8 +114,6 @@ struct TrustGuideScreen: View {
 
                 HStack {
                     Button("Open Full Disk Access", action: viewModel.openFullDiskAccessSettings)
-                    Button("Run Audit", action: viewModel.runAudit)
-                        .buttonStyle(.borderedProminent)
                 }
             }
             .padding(28)
@@ -138,7 +136,7 @@ struct AboutScreen: View {
                 VStack(spacing: 12) {
                     AboutStatusRow(
                         title: "Version",
-                        status: "0.2.1 beta",
+                        status: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development",
                         symbol: "shippingbox",
                         tint: AppTheme.accent,
                         detail: "This direct-download build is suitable for controlled demos and beta testing."
@@ -178,13 +176,6 @@ struct AboutScreen: View {
                         tint: viewModel.ruleCount > 0 ? AppTheme.green : AppTheme.red,
                         detail: "Bundled rules are validated by the app self-test and package script."
                     )
-                    AboutStatusRow(
-                        title: "Direct distribution",
-                        status: "Needs notarization",
-                        symbol: "seal",
-                        tint: AppTheme.amber,
-                        detail: "A public website download should be Developer ID signed, notarized, zipped or packaged as a DMG, and tested on real customer Macs."
-                    )
                 }
 
                 HStack {
@@ -209,9 +200,6 @@ struct AboutScreen: View {
                         }
                     }
 
-                    Button("Run Audit", action: viewModel.runAudit)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.isScanning)
                 }
             }
             .padding(28)

@@ -20,21 +20,21 @@ enum AppTheme {
         })
     }
 
-    static let page = adaptive(light: 0xEDF0EE, dark: 0x0B1416)
+    static let page = adaptive(light: 0xF6F8F8, dark: 0x22292B)
     static let pageSecondary = adaptive(light: 0xE2E8E5, dark: 0x101C1E)
-    static let panel = adaptive(light: 0xF9FBF9, dark: 0x142326)
+    static let panel = adaptive(light: 0xFFFFFF, dark: 0x1C2123)
     static let border = adaptive(light: 0xCCD6D3, dark: 0x2B4145)
     static let textPrimary = adaptive(light: 0x0C1518, dark: 0xE7EEEC)
     static let textMuted = adaptive(light: 0x56676B, dark: 0x94A8AA)
-    static let accent = adaptive(light: 0x0B6B73, dark: 0x5CC4B8)
-    static let accentSubtle = adaptive(light: 0xD8EEEA, dark: 0x173F40)
+    static let accent = adaptive(light: 0x006E57, dark: 0x7FE6C7)
+    static let accentSubtle = adaptive(light: 0xE4F5EF, dark: 0x193E37)
     static let ink = Color(red: 12 / 255, green: 21 / 255, blue: 24 / 255)
     static let inkSecondary = Color(red: 19 / 255, green: 34 / 255, blue: 31 / 255)
     static let mint = Color(red: 159 / 255, green: 224 / 255, blue: 214 / 255)
     static let onDark = Color(red: 233 / 255, green: 240 / 255, blue: 238 / 255)
     static let onDarkMuted = Color(red: 143 / 255, green: 165 / 255, blue: 167 / 255)
     static let darkLine = Color(red: 36 / 255, green: 54 / 255, blue: 58 / 255)
-    static let slate = adaptive(light: 0x4A5F7A, dark: 0xA9B8CC)
+    static let slate = adaptive(light: 0x2464AC, dark: 0x87BDFF)
     static let green = adaptive(light: 0x176A58, dark: 0x87D8C1)
     static let amber = adaptive(light: 0xA45D17, dark: 0xF0BF79)
     static let red = adaptive(light: 0xA43E43, dark: 0xF0A5A5)
@@ -103,15 +103,16 @@ extension View {
 }
 
 struct BrandPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(AppTheme.ctaText)
             .padding(.horizontal, 18)
             .padding(.vertical, 11)
-            .background(Capsule().fill(AppTheme.accent))
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .contentShape(Capsule())
+            .background(RoundedRectangle(cornerRadius: 8).fill(AppTheme.accent))
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -122,9 +123,9 @@ struct BrandSecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(AppTheme.accent)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Capsule().strokeBorder(AppTheme.border, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 8).strokeBorder(AppTheme.border, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -135,12 +136,7 @@ struct NomospaceMark: View {
     // SwiftPM processes standalone PNG resources into the bundle root.
     // Explicit NSImage loading is reliable for non-asset-catalog images
     // on macOS, whereas Image(name:bundle:) may resolve to an empty image.
-    private static let markImage: NSImage? = {
-        guard let url = Bundle.module.url(
-            forResource: "nomospace-mark", withExtension: "png"
-        ) else { return nil }
-        return NSImage(contentsOf: url)
-    }()
+    static let markImage = StorageRule.bundledFile("nomospace-mark.png").flatMap { NSImage(contentsOf: $0) }
 
     var body: some View {
         Group {

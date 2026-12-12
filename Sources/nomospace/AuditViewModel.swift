@@ -42,41 +42,26 @@ final class AuditViewModel: ObservableObject {
     }
 
     #if DEBUG
-    private var previewFixturesActive = false
-    /// Explicitly synthetic, read-only UI fixtures. Never used during a real audit.
+    private(set) var previewFixturesActive = false
+
     func loadPreviewFixtures() {
         previewFixturesActive = true
-        let home = "/Users/demo"
-        let specimens: [(String, String, Int64, FindingCategory, RiskLevel, String)] = [
-            ("Adobe Camera Raw Cache", "Library/Caches/Adobe/CameraRaw", 14_500_000_000, .adobePhoto, .safe,
-             "Cached previews and image-processing assets from photo workflows."),
-            ("Lightroom Preview Cache", "Pictures/Lightroom/Previews", 8_280_000_000, .adobePhoto, .review,
-             "Large preview catalogs and rendered image thumbnails."),
-            ("Xcode Derived Data", "Library/Developer/Xcode/DerivedData", 12_100_000_000, .developer, .usuallySafe,
-             "Intermediate build results generated while developing applications."),
-            ("AI Model Downloads", ".cache/huggingface/hub", 21_700_000_000, .developer, .review,
-             "Locally downloaded models that may be needed offline."),
-            ("Homebrew Cache", "Library/Caches/Homebrew", 3_250_000_000, .developer, .usuallySafe,
-             "Downloaded installers and metadata for developer tools."),
-            ("Browser Site Data", "Library/Application Support/Google/Chrome", 5_600_000_000, .browser, .protected,
-             "Personal browser profiles and sign-in state, shown for visibility only.")
-        ]
-        findings = specimens.map { title, relative, size, category, risk, explanation in
-            let url = URL(fileURLWithPath: home).appendingPathComponent(relative)
-            return StorageFinding(
-                id: relative, title: title, sizeBytes: size, url: url,
-                category: category, risk: risk, explanation: explanation,
-                sideEffect: "Inspect before taking action.",
-                source: "Illustrative sample"
-            )
-        }
+        isFullVersion = false
         diskTotalBytes = 512_000_000_000
-        diskAvailableBytes = 186_000_000_000
-        lastScanDate = Date(timeIntervalSince1970: 1_781_200_000)
-        scanIssues = []
-        searchText = ""
-        activeFilter = .all
-        isScanning = false
+        diskAvailableBytes = 28_000_000_000
+        let sizes: [String: Int64] = [
+            "apple-aerial-wallpaper-videos": 48_000_000_000,
+            "adobe-camera-raw-cache": 9_000_000_000,
+            "huggingface-model-cache": 6_800_000_000,
+            "xcode-derived-data": 4_500_000_000,
+            "lightroom-classic-cache": 2_700_000_000,
+            "npm-download-cache": 1_400_000_000
+        ]
+        findings = scanner.rules.compactMap { rule in
+            sizes[rule.id].map { rule.finding(homeURL: URL(fileURLWithPath: "/Users/demo"), sizeBytes: $0) }
+        }.sorted { $0.sizeBytes > $1.sizeBytes }
+        selectedIDs = Set(findings.prefix(2).map(\.id))
+        lastScanDate = Date()
     }
     #endif
 
@@ -90,45 +75,21 @@ final class AuditViewModel: ObservableObject {
         }
     }
 
-    var groupedFindings: [(FindingCategory, [StorageFinding])] {
-        let grouped = Dictionary(grouping: filteredFindings, by: \.category)
-        return FindingCategory.allCases.compactMap { category in
-            guard let items = grouped[category], !items.isEmpty else { return nil }
-            return (category, items.sorted { $0.sizeBytes > $1.sizeBytes })
-        }
-    }
+    @Published private(set) var isMoving = false
 
-    var totalReclaimableBytes: Int64 {
+    func refreshCapacity() {
         #if DEBUG
-        if previewFixturesActive {
-            return findings.filter { $0.risk != .protected }
-                .reduce(0) { $0 + $1.sizeBytes }
-        }
+        if previewFixturesActive { return }
         #endif
-        return findings
-            .filter { $0.risk != .protected && CleanupSafety.refusalReason(for: $0) == nil }
-            .reduce(0) { $0 + $1.sizeBytes }
+        diskAvailableBytes = VolumeMetrics.availableBytes()
+        diskTotalBytes = VolumeMetrics.totalBytes()
     }
 
-    var safeBytes: Int64 {
+    func unavailableReason(_ finding: StorageFinding) -> String? {
         #if DEBUG
-        if previewFixturesActive {
-            return findings.filter { $0.risk == .safe || $0.risk == .usuallySafe }
-                .reduce(0) { $0 + $1.sizeBytes }
-        }
+        if previewFixturesActive { return nil }
         #endif
-        return findings
-            .filter {
-                ($0.risk == .safe || $0.risk == .usuallySafe)
-                    && CleanupSafety.refusalReason(for: $0) == nil
-            }
-            .reduce(0) { $0 + $1.sizeBytes }
-    }
-
-    var reviewBytes: Int64 {
-        findings
-            .filter { $0.risk == .review }
-            .reduce(0) { $0 + $1.sizeBytes }
+        return CleanupSafety.refusalReason(for: finding)
     }
 
     var selectedFindings: [StorageFinding] {
@@ -140,11 +101,10 @@ final class AuditViewModel: ObservableObject {
     }
 
     func runAudit() {
-        guard !isScanning else { return }
+        guard !isScanning, !isMoving, cleanupDraft == nil else { return }
 
         isScanning = true
         didCancelScan = false
-        scanIssues = []
         scanProgress = ScanProgress(
             phase: "Starting audit",
             currentPath: "",
@@ -152,9 +112,7 @@ final class AuditViewModel: ObservableObject {
             foundItems: 0
         )
         cancellation.reset()
-        selectedIDs.removeAll()
-
-        Task {
+        Task { [self] in
             let report = await scanner.scan(
                 progressHandler: { [weak self] progress in
                     Task { @MainActor in
@@ -165,6 +123,15 @@ final class AuditViewModel: ObservableObject {
                     cancellation.isCancelled
                 }
             )
+            if cancellation.isCancelled {
+                isScanning = false
+                didCancelScan = true
+                scanProgress.phase = "Canceled"
+                return
+            }
+            searchText = ""
+            activeFilter = .all
+            selectedIDs.removeAll()
             findings = report.findings
             var issues = report.issues
             if scanner.rules.isEmpty {
@@ -178,13 +145,8 @@ final class AuditViewModel: ObservableObject {
             }
             scanIssues = issues
             lastScanDate = Date()
-            diskAvailableBytes = VolumeMetrics.availableBytes()
-            diskTotalBytes = VolumeMetrics.totalBytes()
+            refreshCapacity()
             isScanning = false
-            if cancellation.isCancelled {
-                didCancelScan = true
-                scanProgress.phase = "Canceled"
-            }
         }
     }
 
@@ -206,6 +168,7 @@ final class AuditViewModel: ObservableObject {
     }
 
     func clearHistory() {
+        objectWillChange.send()
         historyStore.clear()
     }
 
@@ -233,21 +196,13 @@ final class AuditViewModel: ObservableObject {
     }
 
     func toggle(_ finding: StorageFinding) {
-        guard finding.risk.canMoveToTrash,
-              CleanupSafety.refusalReason(for: finding) == nil else { return }
-        if selectedIDs.contains(finding.id) {
-            selectedIDs.remove(finding.id)
-        } else {
+        if selectedIDs.remove(finding.id) == nil, unavailableReason(finding) == nil {
             selectedIDs.insert(finding.id)
         }
     }
 
     func selectSafeFindings() {
-        selectedIDs = Set(
-            findings
-                .filter { $0.risk.allowsDefaultSelection && $0.risk.canMoveToTrash && CleanupSafety.refusalReason(for: $0) == nil }
-                .map(\.id)
-        )
+        selectedIDs.formUnion(CleanupSafety.bulkSelection(from: filteredFindings))
     }
 
     func clearSelection() {
@@ -255,27 +210,24 @@ final class AuditViewModel: ObservableObject {
     }
 
     func prepareCleanup() {
-        guard requireFullVersion(.cleanup) else { return }
-        let selected = selectedFindings.filter {
-            $0.risk.canMoveToTrash && CleanupSafety.refusalReason(for: $0) == nil
-        }
-        guard !selected.isEmpty else { return }
-        cleanupDraft = CleanupDraft(findings: selected)
+        guard !isMoving, !isScanning, !selectedFindings.isEmpty else { return }
+        cleanupDraft = CleanupDraft(findings: selectedFindings)
     }
 
     func moveDraftToTrash() {
         guard requireFullVersion(.cleanup) else { return }
-        guard let draft = cleanupDraft else { return }
+        guard let draft = cleanupDraft, !isMoving, !isScanning else { return }
+        isMoving = true
         cleanupDraft = nil
 
         Task {
             let result = await TrashMover.moveToTrash(draft.findings)
+            isMoving = false
             cleanupResult = result
             diskAvailableBytes = VolumeMetrics.availableBytes()
 
-            let movedIDs = Set(draft.findings.map(\.id)).subtracting(result.failed.map { $0.0.id })
-            let movedFindings = draft.findings.filter { movedIDs.contains($0.id) }
-            historyStore.record(result: result, movedFindings: movedFindings)
+            let movedIDs = Set(result.moved.map(\.id))
+            historyStore.record(result: result, movedFindings: result.moved)
             findings.removeAll { movedIDs.contains($0.id) }
             selectedIDs.subtract(movedIDs)
         }
@@ -355,6 +307,7 @@ final class AuditViewModel: ObservableObject {
         isFullVersion = true
         activatedAt = licenseStore.activatedAt
         lockedFeature = nil
+        if cleanupDraft != nil { return true }
         reportExportResult = ReportExportResult(
             title: "Full Access Unlocked",
             message: "Cleanup, PDF reports, and cleanup history are now enabled on this Mac."
@@ -394,7 +347,7 @@ final class AuditViewModel: ObservableObject {
         case .all:
             true
         case .safe:
-            finding.risk == .safe || finding.risk == .usuallySafe
+            finding.risk == .safe
         case .review:
             finding.risk == .review || finding.risk == .protected
         case .large:
@@ -447,7 +400,7 @@ private enum TrashMover {
         await Task.detached(priority: .userInitiated) {
             let fileManager = FileManager.default
             var failed: [(StorageFinding, String)] = []
-            var movedCount = 0
+            var moved: [StorageFinding] = []
             var reclaimed: Int64 = 0
 
             for finding in findings {
@@ -463,16 +416,16 @@ private enum TrashMover {
                         at: finding.url,
                         resultingItemURL: &resultingURL
                     )
-                    movedCount += 1
+                    moved.append(finding)
                     // This is content moved, not disk space freed: Trash still uses disk.
-                reclaimed += finding.sizeBytes
+                    reclaimed += finding.sizeBytes
                 } catch {
                     failed.append((finding, error.localizedDescription))
                 }
             }
 
             return CleanupResult(
-                movedCount: movedCount,
+                moved: moved,
                 failed: failed,
                 reclaimedBytes: reclaimed
             )

@@ -32,9 +32,7 @@ struct StorageRule: Codable, Identifiable, Sendable {
     }
 
     static func bundledRules() -> [StorageRule] {
-        guard let url = ruleFileCandidates().first(where: {
-            FileManager.default.fileExists(atPath: $0.path)
-        }) else { return [] }
+        guard let url = bundledFile("storage-rules.json") else { return [] }
 
         do {
             let data = try Data(contentsOf: url)
@@ -44,31 +42,16 @@ struct StorageRule: Codable, Identifiable, Sendable {
         }
     }
 
-    private static func ruleFileCandidates() -> [URL] {
-        var candidates: [URL] = []
-
-        if let resourceURL = Bundle.main.resourceURL {
-            candidates.append(
-                resourceURL
-                    .appendingPathComponent("nomospace_nomospace.bundle")
-                    .appendingPathComponent("storage-rules.json")
-            )
+    static func bundledFile(_ name: String) -> URL? {
+        let roots = [Bundle.main.resourceURL, Bundle.main.executableURL?.deletingLastPathComponent()]
+        for root in roots.compactMap({ $0 }) {
+            let bundle = root.appendingPathComponent("nomospace_nomospace.bundle")
+            for directory in [bundle.appendingPathComponent("Contents/Resources"), bundle] {
+                let file = directory.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: file.path) { return file }
+            }
         }
-
-        if let executableDirectory = Bundle.main.executableURL?.deletingLastPathComponent() {
-            candidates.append(
-                executableDirectory
-                    .appendingPathComponent("nomospace_nomospace.bundle")
-                    .appendingPathComponent("storage-rules.json")
-            )
-        }
-
-        candidates.append(
-            URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("Sources/nomospace/Resources/Rules/storage-rules.json")
-        )
-
-        return candidates
+        return nil
     }
 }
 

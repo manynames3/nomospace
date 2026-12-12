@@ -4,6 +4,12 @@ import Foundation
 /// Fail-closed validation for all user-initiated moves to Trash.
 /// Risk labels are guidance; they are never authorization to bypass these checks.
 enum CleanupSafety {
+    static func bulkSelection(from visible: [StorageFinding], homeURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> Set<String> {
+        Set(visible.filter {
+            $0.risk.allowsDefaultSelection && refusalReason(for: $0, homeURL: homeURL) == nil
+        }.map(\.id))
+    }
+
     private static let protectedPrefixes = [
         ".ssh", ".gnupg", ".aws", ".kube", ".docker", ".orbstack",
         "Library/Keychains", "Library/Mail", "Library/Messages",
@@ -62,7 +68,7 @@ enum CleanupSafety {
         // Application Support usually contains irreplaceable user state.
         // One narrowly-scoped, rebuildable wallpaper video cache is permitted.
         if relative.hasPrefix("Library/Application Support/"),
-           !relative.hasPrefix("Library/Application Support/com.apple.wallpaper/aerials/videos") {
+           relative != "Library/Application Support/com.apple.wallpaper/aerials/videos" {
             return "Application Support contains app state. Inspect it without removing the folder."
         }
 

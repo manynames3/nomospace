@@ -47,10 +47,23 @@ enum CleanupSafetyTests {
         )
         precondition(CleanupSafety.refusalReason(for: protected, homeURL: home) != nil,
                      "A protected finding must never be moved.")
-        var incomplete = protected
+        let cache = StorageFinding(id: "cache", title: "Cache", sizeBytes: 10,
+                                   url: plainCache, category: .cache, risk: .safe,
+                                   explanation: "", sideEffect: "", source: "")
+        let wallpaperPath = "Library/Application Support/com.apple.wallpaper/aerials/videos"
+        let videos = try create(wallpaperPath)
+        expectAllowed(videos, "The aerial video directory is eligible for explicit review.")
+        expectDenied(try create(wallpaperPath + "-backup"), "The exception must match the complete folder name.")
+        let wallpaper = StorageFinding(id: "videos", title: "Aerial videos", sizeBytes: 42,
+                                       url: videos, category: .appleSystem, risk: .usuallySafe,
+                                       explanation: "", sideEffect: "", source: "")
+        var incomplete = cache
         incomplete.scanIncomplete = true
         precondition(CleanupSafety.refusalReason(for: incomplete, homeURL: home) != nil,
                      "Incomplete scans may not authorize removal.")
+
+        precondition(CleanupSafety.bulkSelection(from: [cache, wallpaper, protected], homeURL: home) == ["cache"])
+        precondition(CleanupSafety.bulkSelection(from: [wallpaper, protected, incomplete], homeURL: home).isEmpty)
 
         let inspectRoot = try create("Library/Caches/inspect-test")
         let large = inspectRoot.appendingPathComponent("larger.bin")

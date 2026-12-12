@@ -20,8 +20,8 @@ struct NomospaceApp: App {
             let rules = StorageRule.bundledRules()
             let hasAerialRule = rules.contains { $0.id == "apple-aerial-wallpaper-videos" }
 
-            guard rules.count >= 10, hasAerialRule else {
-                fputs("nomospace self-test failed: bundled cleanup rules did not load\n", stderr)
+            guard rules.count >= 10, hasAerialRule, NomospaceMark.markImage != nil else {
+                fputs("nomospace self-test failed: bundled rules or logo failed to load\n", stderr)
                 exit(1)
             }
 
@@ -33,8 +33,9 @@ struct NomospaceApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .frame(minWidth: 1080, minHeight: 720)
+                .frame(minWidth: 960, minHeight: 630)
         }
+        .defaultSize(width: 1152, height: 780)
         .windowStyle(.hiddenTitleBar)
     }
 }

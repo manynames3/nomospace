@@ -1,203 +1,138 @@
 import SwiftUI
 
 struct SelectionBar: View {
-    @ObservedObject var viewModel: AuditViewModel
+    @ObservedObject var model: AuditViewModel
+    let visible: Set<String>
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(viewModel.selectedIDs.count) selected for review")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.onDark)
-                Text(selectionSubtitle)
-                    .font(.callout)
-                    .foregroundStyle(viewModel.hasRiskySelection ? Color(red: 0.95, green: 0.75, blue: 0.47) : AppTheme.onDarkMuted)
+        let hidden = model.selectedIDs.subtracting(visible).count
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.selectedIDs.isEmpty ? "Choose items to review" : "\(model.selectedBytes.storageString) selected")
+                    .font(.system(size: 16, weight: .semibold))
+                HStack {
+                    if hidden > 0 {
+                        Button("\(hidden) hidden by filters") {
+                            model.searchText = ""
+                            model.activeFilter = .all
+                        }.buttonStyle(.link)
+                    }
+                    if let free = model.diskAvailableBytes {
+                        Text("\(free.storageString) available on disk").foregroundStyle(.secondary)
+                    }
+                }
             }
-
             Spacer()
-
-            Button("Clear") {
-                viewModel.clearSelection()
+            if !model.selectedIDs.isEmpty {
+                Button("Clear selection", action: model.clearSelection).buttonStyle(.link)
             }
-            .foregroundStyle(AppTheme.onDarkMuted)
-
-            Button {
-                viewModel.prepareCleanup()
-            } label: {
-                Label(
-                    viewModel.isFullVersion ? "Review & Move to Trash…" : "Unlock Cleanup",
-                    systemImage: viewModel.isFullVersion ? "trash" : "lock"
-                )
-            }
-            .buttonStyle(HeroDockButtonStyle())
-        }
-        .padding(16)
-        .background(AppTheme.ink)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(AppTheme.darkLine, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .shadow(color: .black.opacity(0.16), radius: 16, y: 7)
-    }
-
-    private var selectionSubtitle: String {
-        if !viewModel.isFullVersion {
-            return "\(viewModel.selectedBytes.storageString) estimated contents · unlock required"
-        }
-        if viewModel.hasRiskySelection {
-            return "\(viewModel.selectedBytes.storageString) estimated · includes Review item(s)"
-        }
-        return "\(viewModel.selectedBytes.storageString) estimated contents · space freed after Empty Trash"
+            Button("Review selection", systemImage: "arrow.right", action: model.prepareCleanup)
+                .buttonStyle(BrandPrimaryButtonStyle()).disabled(model.selectedIDs.isEmpty)
+        }.padding(.horizontal, 28).padding(.vertical, 16)
     }
 }
 
-struct CleanupConfirmationView: View {
+struct CleanupReview: View {
+    @ObservedObject var model: AuditViewModel
     let draft: CleanupDraft
-    let cancel: () -> Void
-    let confirm: () -> Void
-    @State private var confirmedReviewRisk = false
+    @State private var acknowledged = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "trash")
-                    .font(.system(size: 28))
-                    .foregroundStyle(AppTheme.textMuted)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(AppTheme.accent.opacity(0.12))
-                    )
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Move selected items to Trash?")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    Text("nomospace will move these items to Trash so you can restore them if needed. Empty Trash later to reclaim disk space permanently.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            HStack(spacing: 8) {
-                workflowStep("1", "SELECTED", "Reviewed files")
-                Image(systemName: "arrow.right").foregroundStyle(AppTheme.textMuted)
-                workflowStep("2", "MAC TRASH", "Recoverable")
-                Image(systemName: "arrow.right").foregroundStyle(AppTheme.textMuted)
-                workflowStep("3", "EMPTY TRASH", "Frees space")
-            }
-            .padding(12)
-            .background(AppTheme.pageSecondary, in: RoundedRectangle(cornerRadius: 9))
-
-            HStack(spacing: 12) {
-                ConfirmationMetric(title: "Selected", value: "\(draft.findings.count)")
-                ConfirmationMetric(title: "Estimated contents to Trash", value: draft.totalBytes.storageString)
-                ConfirmationMetric(title: "Requires review", value: "\(draft.findings.filter { $0.risk == .review }.count)")
-            }
-
-            if draft.hasReviewItems {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(AppTheme.amber)
-                        Text("One or more selected items are marked Review. They may contain app state, browser data, or local content.")
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Toggle("I reviewed these paths and understand the side effects.", isOn: $confirmedReviewRisk)
-                        .toggleStyle(.checkbox)
-                }
-                .padding(12)
-                .panel()
-            }
-
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(draft.findings) { finding in
-                        HStack(spacing: 10) {
-                            Image(systemName: finding.risk.symbolName)
-                                .foregroundStyle(finding.risk.tint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(finding.title)
-                                    .font(.callout)
-                                    .fontWeight(.medium)
-                                Text(finding.sideEffect)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 18) {
+                Button("Back to results", systemImage: "arrow.left") { model.cleanupDraft = nil }
+                    .buttonStyle(.link)
+                Text("Review \(draft.totalBytes.storageString)").font(.system(size: 30, weight: .bold))
+                Text("Nothing moves until you confirm. Empty Trash later to free space.").foregroundStyle(.secondary)
+                ScrollView {
+                    ForEach(draft.findings) { item in
+                        HStack(alignment: .top, spacing: 14) {
+                            FindingIcon(item: item)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(item.title).font(.headline)
+                                Text(item.sideEffect).foregroundStyle(.secondary)
+                                Text(item.path).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                if let issue = model.unavailableReason(item) {
+                                    Text(issue).foregroundStyle(AppTheme.amber)
+                                }
                             }
                             Spacer()
-                            Text(finding.sizeBytes.storageString)
-                                .monospacedDigit()
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.primary.opacity(0.04))
-                        )
+                            Text(item.sizeBytes.storageString).bold()
+                            Button {
+                                model.toggle(item)
+                                if model.selectedIDs.isEmpty { model.cleanupDraft = nil }
+                                else { model.prepareCleanup() }
+                            } label: { Image(systemName: "xmark.circle") }
+                            .buttonStyle(.plain).help("Remove \(item.title) from selection")
+                        }.padding(.vertical, 12)
+                        Divider()
                     }
                 }
-            }
-            .frame(maxHeight: 260)
-
-            HStack {
-                Spacer()
-                Button("Cancel", action: cancel)
-                    .keyboardShortcut(.cancelAction)
-                Button {
-                    confirm()
-                } label: {
-                    Text("Move \(draft.findings.count) Item(s) to Trash")
+            }.padding(32)
+            Divider()
+            VStack(alignment: .leading, spacing: 18) {
+                if model.isFullVersion {
+                    Image(systemName: "trash").font(.system(size: 44)).foregroundStyle(AppTheme.accent)
+                    Text("Move to Trash?").font(.title.bold())
+                    Text("Check the contents of Trash before emptying it. You can restore items while they’re still there.")
+                    if draft.hasReviewItems {
+                        Toggle("I reviewed the selected paths and understand the risks to local files and app data.", isOn: $acknowledged)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button("Move to Trash (\(draft.findings.count))", action: model.moveDraftToTrash)
+                        .buttonStyle(BrandPrimaryButtonStyle())
+                        .disabled(draft.hasReviewItems && !acknowledged)
+                    Button("Cancel") { model.cleanupDraft = nil }.keyboardShortcut(.cancelAction)
+                } else {
+                    NomospaceMark(size: 78)
+                    Text("Unlock cleanup").font(.title.bold())
+                    Text("Use a beta code to move selected items to Trash, keep a local history and save PDF reports.")
+                    Button("Enter access code", systemImage: "key") { model.requestUnlock() }
+                        .buttonStyle(BrandPrimaryButtonStyle())
+                    Button("Request a beta code by email", action: model.openAccessCodeRequest).buttonStyle(.link)
+                    Text("Your selection stays here. You’ll confirm the move separately.").foregroundStyle(.secondary)
                 }
-                .buttonStyle(BrandPrimaryButtonStyle())
-                .disabled(draft.hasReviewItems && !confirmedReviewRisk)
-            }
+            }.font(.system(size: 15)).lineSpacing(2).padding(34)
+                .frame(width: 390).frame(maxHeight: .infinity).background(AppTheme.page)
         }
-        .padding(24)
-        .frame(minWidth: 560, idealWidth: 660, maxWidth: 720)
-    }
-
-    private func workflowStep(_ number: String, _ heading: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("\(number) / \(heading)")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(AppTheme.textPrimary)
-            Text(detail)
-                .font(.system(size: 11))
-                .foregroundStyle(AppTheme.textMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-private struct HeroDockButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(AppTheme.ink)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 11)
-            .background(Capsule().fill(AppTheme.mint))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-    }
-}
-
-private struct ConfirmationMetric: View {
-    let title: String
-    let value: String
-
+struct CleanupReceipt: View {
+    @ObservedObject var model: AuditViewModel
+    let result: CleanupResult
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
+        VStack(spacing: 18) {
+            Image(systemName: result.moved.isEmpty ? "exclamationmark.circle" : "trash.fill")
+                .font(.system(size: 52)).foregroundStyle(AppTheme.accent)
+            Text(result.moved.isEmpty ? "Nothing moved" : "\(result.reclaimedBytes.storageString) moved to Trash")
+                .font(.largeTitle.bold())
+            if let free = model.diskAvailableBytes {
+                Text("\(free.storageString) available on disk").foregroundStyle(.secondary)
+            }
+            ScrollView {
+                ForEach(result.moved) { item in
+                    HStack {
+                        Text(item.title)
+                        Spacer()
+                        Text(item.sizeBytes.storageString).bold()
+                    }
+                    Divider()
+                }
+                ForEach(result.failed.indices, id: \.self) { index in
+                    let (item, reason) = result.failed[index]
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Skipped \(item.title)").bold().foregroundStyle(AppTheme.amber)
+                        Text(reason)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                }
+            }.frame(maxHeight: 200)
+            if !result.moved.isEmpty {
+                Text("Check Trash before emptying it to free space. To restore an item, select it in Trash and choose File → Put Back when available.")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                Button("Open Trash", action: model.openTrash).buttonStyle(BrandPrimaryButtonStyle())
+            }
+            Button("Back to results", action: model.dismissCleanupResult).buttonStyle(.link)
+        }.frame(width: 540).padding(20)
     }
 }

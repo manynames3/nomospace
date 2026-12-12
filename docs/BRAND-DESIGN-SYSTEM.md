@@ -1,51 +1,31 @@
-# NomoSpace Brand UI / UX: Ink Ledger
+# NomoSpace for macOS
 
-Source of visual language: https://supremeaiventures.dev (reviewed 2026-10-14).
-Claude Code (authenticated claude.ai subscription, Opus/high, read-only)
-independently reviewed the original SwiftUI application and recommended the
-"Ink Ledger" design direction. Design is implemented in native SwiftUI.
+The scan opens on demand. The toolbar keeps History, Help and secondary
+actions available without taking space from the results. The results view
+uses a size-ordered list and a separate folder inspector. The checkboxes
+control selection. Highlighting a row changes the inspector only.
 
-## Principles
+## Visual conventions
 
-- **Ink is factual.** Dark, technical audit summary with actual macOS capacity
-  and on-device status labels. No fabricated diagnostic data or marketing fear.
-- **Mineral paper is for decisions.** Light #EDF0EE canvas, subtle #F9FBF9
-  findings surfaces, crisp hairline separators; dark mode adapts to #0B1416.
-- **Teal is actionable.** #0B6B73 interactive emphasis on light surfaces,
-  #5CC4B8 on dark; mint #9FE0D6 as a dark-band CTA fill.
-- **Risk colors are separate** from brand and from the access-code paywall.
-  All risk levels include a written label and icon, never color alone.
-- **Mac-native.** SF font and native SwiftUI controls, no third-party font
-  distribution, no network fetches, no background animations.
-- **Trustworthy storage math.** Capacity bar represents macOS estimated
-  free/total storage, not a sum of recoverable findings. Trash is not a
-  promise of immediate storage recovery.
+- Use native SwiftUI controls, SF Symbols and the bundled glass mark.
+- Use the adaptive light and dark colors in Design.swift. Mint highlights
+  the primary action and the current row.
+- Only explicitly rebuildable, eligible results qualify for bulk selection.
+  Every risk level has a text label. A blocked path carries a reason.
+- The first screen shows capacity. The segmented results bar shows the
+  estimated sizes of all findings, including inspection-only folders.
+- The receipt lists content moved to Trash. Check available capacity
+  separately after emptying Trash.
 
-## Tokens and components
+## Release checks
 
-Design.swift defines adaptive canvas, surface, border, ink, mint, risk and
-muted text colors; typography tokens and reusable button / panel components.
-The sidebar uses a dark brand rail and clear nav states. Audit uses a dark
-capacity-and-status ledger, compact file findings, and filters. Cleanup
-confirmation shows the explicit Selected -> Trash -> Empty Trash progression.
-
-## UX regression checklist
-
-1. 1080x720 light and dark: no clipped actions or missing risk labels.
-2. At larger text, names can wrap; search and filter controls remain accessible.
-3. VoiceOver: sidebar and filter selected state; descriptive select/reveal labels.
-4. Reduced Motion: no slide transitions for selected item dock or row expansion.
-5. Incomplete / protected findings are inspection-only.
-6. Review selections still require confirmation and cleanup safety validation.
-7. No data, scans, files, permissions or license behavior change from styling.
-8. Cross-check actual screenshots on a macOS release build before distribution.
-
-## Further refinements
-
-This UI change deliberately does not copy homepage canvas animations into an
-audit app, does not ship the website font, and does not change the cleanup
-engine. Future iterations can add richer APFS-aware visualization after
-disk accounting is verified independently.
+1. Inspect the start, scan, results, review and receipt screens in both appearances.
+2. At the minimum window size, check long folder names, long paths and the selection bar.
+3. Check the keyboard and VoiceOver labels for each checkbox and inspector action.
+4. Filter before bulk selection and confirm hidden selections remain visible in the count.
+5. Check that an incomplete scan or a protected path cannot authorize a move.
+6. Check that activating a code returns to the review without moving anything.
+7. Verify the downloaded ZIP with the steps in [Deployment](DEPLOYMENT.md).
 
 ## Reviewing the build
 

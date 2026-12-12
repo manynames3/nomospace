@@ -16,19 +16,36 @@ scripts/package-download.sh
 open .build/release/nomospace.app
 ```
 
-The package script copies the SwiftPM resource bundle, copies the app icon, ad-hoc signs the bundle when possible, and runs the app self-test. During that self-test, the build-output resource bundle is temporarily hidden so validation proves the packaged `.app` can load its own bundled `storage-rules.json` without depending on the repo's `.build` directory.
+Local and CI builds use ad hoc signing by default. Packaging includes the rule
+library and logo, validates the signature, extracts the ZIP to a temporary
+directory and runs the extracted executable's self-test.
 
-The download script writes `.build/dist/nomospace-evaluation.zip` for GitHub Releases or website hosting.
+## Website distribution
 
-The app opens in evaluation mode by default. Evaluation mode can audit and show findings; full access requires a local access code.
+For a local Developer ID Application identity and an existing notarytool
+Keychain profile, set `DEVELOPER_ID_APPLICATION` to the identity name or
+fingerprint and `NOTARY_PROFILE` to the profile name before running
+`scripts/package-download.sh`. The script submits to Apple, staples the
+ticket, and checks Gatekeeper. Keep credentials in Keychain.
 
-Production distribution still needs:
+For a cloud-managed Developer ID, use Xcode Organizer's Developer ID
+distribution with the paid team and upload for notarization. Export the
+accepted archive, verify the stapled ticket and zip the exported app
+using `ditto -c -k --norsrc --keepParent`. Never substitute the CI build.
 
-- Developer ID signing.
-- Apple notarization.
-- DMG or signed ZIP packaging for website download.
-- Real-device beta testing across several macOS machines.
-- A payment/licensing flow for issuing real customer codes.
+Verify the release ZIP in an empty directory before linking it on the site.
+
+```sh
+ditto -x -k nomospace-evaluation.zip .
+codesign --verify --deep --strict nomospace.app
+xcrun stapler validate nomospace.app
+spctl --assess --type execute --verbose=4 nomospace.app
+nomospace.app/Contents/MacOS/nomospace --self-test
+shasum -a 256 nomospace-evaluation.zip
+```
+
+Compare the downloaded release checksum with the verified ZIP. Keep the
+previous release available for rollback. The beta uses manual access codes.
 
 ## Cloudflare Pages
 

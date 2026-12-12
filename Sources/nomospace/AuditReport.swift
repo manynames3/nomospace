@@ -45,7 +45,7 @@ enum AuditReport {
             "- Findings: \(findings.count)",
             "- Potential cleanup (not space freed): \(totalReclaimable.storageString)",
             "- Storage totals are estimated allocated file sizes, not guaranteed APFS reclaimable bytes.",
-            "- Safe / usually safe: \(safeBytes.storageString)",
+            "- Rebuildable or may have side effects: \(safeBytes.storageString)",
             "- Review: \(reviewBytes.storageString)",
             "- Protected visibility-only: \(protectedBytes.storageString)",
             "- Skipped paths: \(issues.count)",
@@ -99,7 +99,7 @@ enum AuditReport {
 
         lines.append("## Recommended Demo Cleanup")
         lines.append("")
-        lines.append("For a safe live demo, select only findings marked Safe or Usually Safe, then move them to Trash. Review and protected findings should be inspected manually.")
+        lines.append("Check the exact paths and side effects before moving items. Reclaiming space requires emptying Trash.")
 
         return lines.joined(separator: "\n")
     }

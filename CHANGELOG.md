@@ -1,12 +1,20 @@
-## Unreleased
+# Changelog
+
+## 0.3.0 beta
+
+- Start a local scan with one action. Inspect the largest results alongside folder paths and side effects.
+- Limit bulk selection to visible rebuildable items. Hidden selections are counted and can be revealed.
+- Review the complete selection before entering a beta code. Moving to Trash still requires separate confirmation.
+- Show moved and skipped items separately and refresh available space when the app regains focus.
+- Load the rule library and logo from the installed app, and test both after extracting the ZIP.
+
+## 0.2.x beta
 
 - Hardened cleanup with protected-path, symlink, running-app and open-file checks.
 - Unknown caches now require Review, and sensitive application runtimes are protected.
 - Added storage rules, folder inspection, scan-completeness guards, and free-space reporting.
 - Corrected misleading reclaimed-space wording.
 - Added native regression tests and macOS CI.
-
-# Changelog
 
 ## 2026-07-04
 

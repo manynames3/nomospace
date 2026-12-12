@@ -10,10 +10,10 @@ enum RiskLevel: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .safe: "Safe"
-        case .usuallySafe: "Usually Safe"
+        case .safe: "Rebuildable"
+        case .usuallySafe: "Side effects"
         case .review: "Review"
-        case .protected: "Do Not Auto-Select"
+        case .protected: "Inspect only"
         }
     }
 
@@ -32,8 +32,8 @@ enum RiskLevel: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var allowsDefaultSelection: Bool {
         switch self {
-        case .safe, .usuallySafe: true
-        case .review, .protected: false
+        case .safe: true
+        case .usuallySafe, .review, .protected: false
         }
     }
 
@@ -85,7 +85,7 @@ enum FindingFilter: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .all: "All"
-        case .safe: "Safe"
+        case .safe: "Rebuildable"
         case .review: "Review"
         case .large: "Large"
         case .apple: "Apple"
@@ -127,7 +127,8 @@ struct CleanupDraft: Identifiable {
 
 struct CleanupResult: Identifiable {
     let id = UUID()
-    let movedCount: Int
+    let moved: [StorageFinding]
+    var movedCount: Int { moved.count }
     let failed: [(StorageFinding, String)]
     // Legacy property name; this is the estimated content moved to Trash,
     // not disk capacity already reclaimed. Kept for local-history compatibility.
